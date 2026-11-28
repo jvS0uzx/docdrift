@@ -146,7 +146,7 @@ Ou instalando o binário:
 
 - Um caminho relativo só conta se tiver extensão conhecida ou barra no fim. `cmd/app` pode ser
   branch, MIME type ou `dono/repo`, então não é checado.
-- Só o `.gitignore` da raiz é lido; `**` no meio de um padrão casa um único segmento.
+- Só o `.gitignore` da raiz é lido.
 - As palavras de passado e de negação valem para a linha inteira: uma linha que nega uma coisa e
   cita outra, viva, deixa a segunda sem checagem.
 - Nomes de função, portas, variáveis de ambiente e comandos citados na doc ainda não são checados.
