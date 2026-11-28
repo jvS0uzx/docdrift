@@ -152,7 +152,7 @@ yourself:
 
 - A relative path only counts if it has a known extension or a trailing slash. `cmd/app` could be a
   branch, a MIME type or `owner/repo`, so it isn't checked.
-- Only the root `.gitignore` is read; `**` in the middle of a pattern matches a single segment.
+- Only the root `.gitignore` is read.
 - Past-tense and negation words apply to the whole line: a line that negates one thing and mentions
   another, live one, leaves the second unchecked.
 - Function names, ports, environment variables and commands quoted in docs aren't checked yet.
