@@ -78,8 +78,8 @@ por padrão e contados na linha de resumo:
   certa.
 - **Placeholder.** `<nome>`, `{id}`, `[Título]`, `NNN_nome.sql`, `AAAAMMDD`, `seu-usuario/`,
   `dono/repo`, `00_Sistema/.../x.md`.
-- **Caminho gerado.** Tudo o que o `.gitignore` da raiz ignora, mais `node_modules`, `dist`,
-  `build`, `target`, `.venv` e afins.
+- **Caminho gerado.** Tudo o que um `.gitignore` ignora, na raiz ou numa subpasta, mais `node_modules`,
+  `dist`, `build`, `target`, `.venv` e afins.
 - **Sem âncora.** Se `foo/bar.go` não existe *e* não há `foo/` em lugar nenhum da raiz, a doc
   provavelmente descreve outra árvore, e adivinhar qual seria ruído. `src/sumiu.go` num repositório
   que tem `src/` é acusado. Use `-strict` para ver esses também.
@@ -146,7 +146,11 @@ Ou instalando o binário:
 
 - Um caminho relativo só conta se tiver extensão conhecida ou barra no fim. `cmd/app` pode ser
   branch, MIME type ou `dono/repo`, então não é checado.
-- Só o `.gitignore` da raiz é lido.
+- Só os arquivos `.gitignore` são lidos, da raiz para baixo: nem `.git/info/exclude`, nem o seu excludes global.
+- O caminho também é testado a partir da pasta do documento que o cita, então um `.gitignore` dessa
+  pasta pode silenciá-lo. Isso não vale quando a pasta do documento ignora qualquer nome (um `*`,
+  mesmo com exceções) nem, para um caminho em código sem `..`, quando a primeira pasta existe na
+  raiz e não ao lado do documento: aí o caminho é lido como relativo à raiz.
 - As palavras de passado e de negação valem para a linha inteira: uma linha que nega uma coisa e
   cita outra, viva, deixa a segunda sem checagem.
 - Nomes de função, portas, variáveis de ambiente e comandos citados na doc ainda não são checados.
