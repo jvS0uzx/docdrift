@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -12,9 +13,14 @@ type rule struct {
 	negate   bool
 	dirOnly  bool
 	anchored bool
-	// segs is set only when a `**` segment sits before the last one. path.Match
-	// can't span `/`, so those rules go through matchSegments; every other rule
-	// keeps path.Match and decides exactly as before.
+	// segs is set for an anchored rule with a `**` segment anywhere, trailing
+	// included. path.Match can't span `/`, so it reads `dir/**` as `dir/*`: one
+	// level only. That passes while Match stops at the first ignored prefix, but
+	// a negation that re-includes a directory under `dir` sends Match on to the
+	// deeper prefixes, and each one must match as git matches it. A negated rule
+	// is set too: `!dir/**` must re-include at any depth, and read as `!dir/*` it
+	// re-includes nothing below the first level. Unanchored rules are a single
+	// base-name pattern and stay on path.Match.
 	segs []string
 }
 
@@ -58,7 +64,7 @@ func (m *Matcher) Add(line string) {
 		r.anchored = true
 	}
 	r.pattern = strings.TrimPrefix(line, "/")
-	if segs := strings.Split(r.pattern, "/"); innerGlobstar(segs) {
+	if segs := strings.Split(r.pattern, "/"); r.anchored && slices.Contains(segs, "**") {
 		r.segs = fuseGlobstars(segs)
 	}
 	if r.pattern != "" {
@@ -72,29 +78,27 @@ func (m *Matcher) Match(rel string, isDir bool) bool {
 		return false
 	}
 	parts := strings.Split(rel, "/")
+	// One buffer for every prefix and rule: buildIndex calls Match for every file
+	// it walks, so allocating per rule adds up.
+	buf := make([]bool, 2*(len(parts)+1))
 	for i := range parts {
-		p := strings.Join(parts[:i+1], "/")
 		last := i == len(parts)-1
-		if m.matchOne(p, !last || isDir) {
+		if m.matchOne(parts[:i+1], !last || isDir, buf) {
 			return true
 		}
 	}
 	return false
 }
 
-func (m *Matcher) matchOne(p string, isDir bool) bool {
+func (m *Matcher) matchOne(name []string, isDir bool, buf []bool) bool {
 	ignored := false
-	var name []string
+	p := strings.Join(name, "/")
 	for _, r := range m.rules {
 		if r.dirOnly && !isDir {
 			continue
 		}
 		if r.segs != nil {
-			// Split once per prefix: buildIndex calls Match for every file it walks.
-			if name == nil {
-				name = strings.Split(p, "/")
-			}
-			if matchSegments(r.segs, name) {
+			if matchSegments(r.segs, name, buf) {
 				ignored = !r.negate
 			}
 			continue
@@ -108,15 +112,6 @@ func (m *Matcher) matchOne(p string, isDir bool) bool {
 		}
 	}
 	return ignored
-}
-
-func innerGlobstar(segs []string) bool {
-	for _, s := range segs[:len(segs)-1] {
-		if s == "**" {
-			return true
-		}
-	}
-	return false
 }
 
 // fuseGlobstars collapses `a/**/**/b` to `a/**/b`; both mean the same and the
@@ -136,10 +131,12 @@ func fuseGlobstars(segs []string) []string {
 // that is not last spans zero or more segments; a trailing `**` spans one or
 // more, because git does not let `a/**` match `a` itself. It tracks the set of
 // positions in name the pattern can have reached instead of backtracking, which
-// would be exponential in the number of `**`.
-func matchSegments(pat, name []string) bool {
-	cur := make([]bool, len(name)+1)
-	next := make([]bool, len(name)+1)
+// would be exponential in the number of `**`. buf is scratch space of at least
+// 2*(len(name)+1), overwritten on every call.
+func matchSegments(pat, name []string, buf []bool) bool {
+	n := len(name) + 1
+	cur, next := buf[:n], buf[n:2*n]
+	clear(cur)
 	cur[0] = true
 	for i, seg := range pat {
 		if seg == "**" && i == len(pat)-1 {
