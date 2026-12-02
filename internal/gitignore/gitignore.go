@@ -13,7 +13,7 @@ type rule struct {
 	negate   bool
 	dirOnly  bool
 	anchored bool
-	// segs is set for an anchored rule with a `**` segment anywhere, trailing
+	// globstar is set for an anchored rule with a `**` segment anywhere, trailing
 	// included. path.Match can't span `/`, so it reads `dir/**` as `dir/*`: one
 	// level only. That passes while Match stops at the first ignored prefix, but
 	// a negation that re-includes a directory under `dir` sends Match on to the
@@ -21,7 +21,10 @@ type rule struct {
 	// is set too: `!dir/**` must re-include at any depth, and read as `!dir/*` it
 	// re-includes nothing below the first level. Unanchored rules are a single
 	// base-name pattern and stay on path.Match.
-	segs []string
+	//
+	// It is a flag and not the split pattern because a Tree keeps every rule of
+	// every folder: a slice here would double the size of each one.
+	globstar bool
 }
 
 type Matcher struct {
@@ -36,6 +39,10 @@ func Load(file string) *Matcher {
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
+	// A .gitignore is small and a Tree reads one per folder: with the Scanner's
+	// default 4 KB, these buffers are a quarter of all the walk allocates when
+	// every folder has one. The line limit stays the default one.
+	sc.Buffer(make([]byte, 0, 512), bufio.MaxScanTokenSize)
 	for sc.Scan() {
 		m.Add(sc.Text())
 	}
@@ -65,7 +72,8 @@ func (m *Matcher) Add(line string) {
 	}
 	r.pattern = strings.TrimPrefix(line, "/")
 	if segs := strings.Split(r.pattern, "/"); r.anchored && slices.Contains(segs, "**") {
-		r.segs = fuseGlobstars(segs)
+		r.pattern = strings.Join(fuseGlobstars(segs), "/")
+		r.globstar = true
 	}
 	if r.pattern != "" {
 		m.rules = append(m.rules, r)
@@ -78,27 +86,28 @@ func (m *Matcher) Match(rel string, isDir bool) bool {
 		return false
 	}
 	parts := strings.Split(rel, "/")
-	// One buffer for every prefix and rule: buildIndex calls Match for every file
-	// it walks, so allocating per rule adds up.
+	// One buffer for every prefix and rule: buildIndex asks about every file it
+	// walks, so allocating per rule adds up.
 	buf := make([]bool, 2*(len(parts)+1))
 	for i := range parts {
 		last := i == len(parts)-1
-		if m.matchOne(parts[:i+1], !last || isDir, buf) {
+		if m.matchOne(parts[:i+1], !last || isDir, buf, false) {
 			return true
 		}
 	}
 	return false
 }
 
-func (m *Matcher) matchOne(name []string, isDir bool, buf []bool) bool {
-	ignored := false
+// matchOne applies the rules to name alone. ignored is the verdict of the
+// .gitignore files above this one, which stands if no rule here matches.
+func (m *Matcher) matchOne(name []string, isDir bool, buf []bool, ignored bool) bool {
 	p := strings.Join(name, "/")
 	for _, r := range m.rules {
 		if r.dirOnly && !isDir {
 			continue
 		}
-		if r.segs != nil {
-			if matchSegments(r.segs, name, buf) {
+		if r.globstar {
+			if matchSegments(r.pattern, name, buf) {
 				ignored = !r.negate
 			}
 			continue
@@ -133,13 +142,15 @@ func fuseGlobstars(segs []string) []string {
 // positions in name the pattern can have reached instead of backtracking, which
 // would be exponential in the number of `**`. buf is scratch space of at least
 // 2*(len(name)+1), overwritten on every call.
-func matchSegments(pat, name []string, buf []bool) bool {
+func matchSegments(pat string, name []string, buf []bool) bool {
 	n := len(name) + 1
 	cur, next := buf[:n], buf[n:2*n]
 	clear(cur)
 	cur[0] = true
-	for i, seg := range pat {
-		if seg == "**" && i == len(pat)-1 {
+	for more := true; more; {
+		var seg string
+		seg, pat, more = strings.Cut(pat, "/")
+		if seg == "**" && !more {
 			for _, ok := range cur[:len(name)] {
 				if ok {
 					return true

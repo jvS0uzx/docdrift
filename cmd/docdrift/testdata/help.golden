@@ -1,0 +1,24 @@
+usage: docdrift [flags] [path ...]
+
+Scans markdown files (default: current directory) and reports paths,
+links and GitHub repositories that no longer exist.
+
+flags:
+  -also value
+    	extra directory relative paths may resolve against (repeatable)
+  -exclude value
+    	skip files or directories whose name matches this glob, e.g. Releases or 'CHANGELOG*' (repeatable)
+  -exit-zero
+    	exit 0 even when there are findings
+  -format string
+    	output format: text or json (default "text")
+  -github
+    	check github.com/owner/repo references against the GitHub API (uses GITHUB_TOKEN or GH_TOKEN)
+  -history
+    	also check lines that talk about the past or about absence (renamed, does not exist...) and inactive notes
+  -home
+    	check ~/ and absolute paths inside your home (for personal notes about this machine)
+  -strict
+    	report paths whose first segment exists nowhere in the root (usually another tree)
+  -version
+    	print the version

@@ -82,8 +82,8 @@ skipped by default and counted in the summary line:
   *missing*, *gone*, *404*, ❌. The doc is right.
 - **Placeholder.** `<name>`, `{id}`, `[Title]`, `NNN_name.sql`, `YYYYMMDD`, `your-username/`,
   `owner/repo`, `docs/.../x.md`.
-- **Generated path.** Anything the root `.gitignore` ignores, plus `node_modules`, `dist`, `build`,
-  `target`, `.venv` and friends.
+- **Generated path.** Anything a `.gitignore` ignores, in the root or in a subfolder, plus `node_modules`,
+  `dist`, `build`, `target`, `.venv` and friends.
 - **Unanchored.** If `foo/bar.go` doesn't exist *and* there is no `foo/` anywhere in the root, the
   doc probably describes another tree, and guessing which one would be noise. `src/gone.go` in a
   repository that has `src/` is reported. Use `-strict` to see these too.
@@ -130,7 +130,7 @@ As a GitHub Action:
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: jvS0uzx/docdrift@v0.1.2
+- uses: jvS0uzx/docdrift@v0.1.3
   with:
     args: -github .
 ```
@@ -152,7 +152,11 @@ yourself:
 
 - A relative path only counts if it has a known extension or a trailing slash. `cmd/app` could be a
   branch, a MIME type or `owner/repo`, so it isn't checked.
-- Only the root `.gitignore` is read.
+- Only `.gitignore` files are read, from the root down: not `.git/info/exclude` nor your global excludes file.
+- A path is also tested from the folder of the document that cites it, so a `.gitignore` in that
+  folder can silence it. That is skipped when the document's folder ignores every name (a `*`, even
+  with exceptions) and, for a path in code with no `..`, when its first folder exists in the root
+  but not beside the document: then the path is read as relative to the root.
 - Past-tense and negation words apply to the whole line: a line that negates one thing and mentions
   another, live one, leaves the second unchecked.
 - Function names, ports, environment variables and commands quoted in docs aren't checked yet.

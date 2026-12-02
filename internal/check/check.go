@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -59,7 +60,7 @@ const maxIndexed = 200_000
 
 type root struct {
 	dir     string
-	ignore  *gitignore.Matcher
+	ignore  *gitignore.Tree
 	index   map[string][]string
 	indexed bool
 	subdirs []string
@@ -189,7 +190,7 @@ func (c *Checker) path(cl extract.Claim, fileDir string, r *root) *Finding {
 	}
 
 	rel := strings.TrimPrefix(path.Clean("/"+filepath.ToSlash(v)), "/")
-	if isGenerated(rel) || r.ignore.Match(rel, isDir) {
+	if isGenerated(rel) || r.ignore.Match(rel, isDir) || r.ignoredFromDoc(cl, fileDir, isDir) {
 		c.Stats.Ignored++
 		return nil
 	}
@@ -290,7 +291,7 @@ func (c *Checker) rootFor(fileDir, declared string) *root {
 	if r, ok := c.roots[dir]; ok {
 		return r
 	}
-	r := &root{dir: dir, ignore: gitignore.Load(filepath.Join(dir, ".gitignore"))}
+	r := &root{dir: dir, ignore: gitignore.NewTree(dir)}
 	c.roots[dir] = r
 	return r
 }
@@ -300,6 +301,50 @@ func (c *Checker) expandHome(p string) string {
 		return filepath.Join(c.opt.Home, p[2:])
 	}
 	return p
+}
+
+// ignoredFromDoc reports whether the path in cl is ignored when read from the
+// document's own folder. The checks that can veto that reading come after the
+// match: few paths match, and one of them goes to disk.
+func (r *root) ignoredFromDoc(cl extract.Claim, fileDir string, isDir bool) bool {
+	target := filepath.Join(fileDir, cl.Value)
+	if fileDir == r.dir || !within(fileDir, r.dir) || !within(target, r.dir) {
+		return false
+	}
+	return r.ignore.Match(r.rel(target), isDir) && !r.ignoresEveryName(fileDir) && !r.startsAtRoot(cl, fileDir)
+}
+
+// impossibleName is a name no real file can have, so only a rule that ignores
+// every name matches it. It has two characters to keep a lone `?` from counting
+// as such a rule.
+const impossibleName = "\x00\x00"
+
+// ignoresEveryName reports whether dir ignores any file put in it, because dir is
+// ignored itself or because it holds a `*` with a few exceptions. Such a folder
+// can't tell a generated path from a wrong one: every stale path in its documents
+// would be silenced. The file is tried right in dir, and inside a subfolder too:
+// `*/` ignores only folders, and a cited path usually goes through one.
+func (r *root) ignoresEveryName(dir string) bool {
+	name := r.rel(filepath.Join(dir, impossibleName))
+	return r.ignore.Match(name, false) || r.ignore.Match(name+"/"+impossibleName, false)
+}
+
+// startsAtRoot reports whether a path in code is taken as relative to the root: its
+// first segment exists there and not beside the document, so a rule in the
+// document's folder is likely about something else. Not for links and paths with
+// `..`, which are written from the document's folder.
+func (r *root) startsAtRoot(cl extract.Claim, fileDir string) bool {
+	segs := strings.Split(cl.Value, "/")
+	if cl.Kind != extract.KindPath || slices.Contains(segs, "..") {
+		return false
+	}
+	return exists(filepath.Join(r.dir, segs[0])) && !exists(filepath.Join(fileDir, segs[0]))
+}
+
+// rel returns p, which must be inside the root, as a slash-separated path from it.
+func (r *root) rel(p string) string {
+	s, _ := filepath.Rel(r.dir, p)
+	return filepath.ToSlash(s)
 }
 
 func (r *root) children() []string {
@@ -372,10 +417,12 @@ func (r *root) buildIndex() {
 		}
 		rel := filepath.ToSlash(strings.TrimPrefix(p, r.dir+string(filepath.Separator)))
 		name := d.Name()
-		if d.IsDir() && (strings.HasPrefix(name, ".") || generated[name] || r.ignore.Match(rel, true)) {
+		// MatchEntry instead of Match: the walk skips every ignored folder, so the
+		// folders above this entry are already known not to be ignored.
+		if d.IsDir() && (strings.HasPrefix(name, ".") || generated[name] || r.ignore.MatchEntry(rel, true)) {
 			return fs.SkipDir
 		}
-		if !d.IsDir() && r.ignore.Match(rel, false) {
+		if !d.IsDir() && r.ignore.MatchEntry(rel, false) {
 			return nil
 		}
 		r.index[name] = append(r.index[name], rel)
