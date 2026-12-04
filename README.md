@@ -4,6 +4,11 @@
 
 # docdrift
 
+[![CI](https://github.com/jvS0uzx/docdrift/actions/workflows/ci.yml/badge.svg)](https://github.com/jvS0uzx/docdrift/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jvS0uzx/docdrift)](https://github.com/jvS0uzx/docdrift/releases)
+![Go 1.22+](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)
+[![License MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 **English** · [Português](README.pt-BR.md)
 
 Find the lies in your docs before your AI agent believes them.
@@ -68,6 +73,7 @@ Exit code is `1` when there are findings, `2` on usage errors and `0` otherwise 
 | `-strict` | Also reports unanchored paths (see below). |
 | `-history` | Also checks lines that talk about the past or about absence, and inactive notes. |
 | `-format json` | Machine-readable findings and stats. |
+| `-version` | Prints the version and exits. |
 
 ## What it doesn't flag, and why
 
@@ -161,6 +167,16 @@ yourself:
   another, live one, leaves the second unchecked.
 - Function names, ports, environment variables and commands quoted in docs aren't checked yet.
 
+## Development
+
+```sh
+go test -race ./...
+```
+
+CI runs `gofmt`, `go vet` and the tests on every push to `main` and every pull request, then runs
+docdrift against this repository's own markdown, once from source and once through the action.
+Pushing a `v*` tag builds the release binaries with GoReleaser.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Made by João Vitor Bomfim de Souza ([@jvS0uzx](https://github.com/jvS0uzx)).
