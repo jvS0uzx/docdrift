@@ -4,6 +4,11 @@
 
 # docdrift
 
+[![CI](https://github.com/jvS0uzx/docdrift/actions/workflows/ci.yml/badge.svg)](https://github.com/jvS0uzx/docdrift/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jvS0uzx/docdrift)](https://github.com/jvS0uzx/docdrift/releases)
+![Go 1.22+](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+
 [English](README.md) · **Português**
 
 Ache as mentiras da sua documentação antes que o seu agente de IA acredite nelas.
@@ -62,6 +67,7 @@ com `-exit-zero`), então entra no CI sem adaptação.
 | `-strict` | Acusa também os caminhos sem âncora (ver abaixo). |
 | `-history` | Checa também linhas que falam do passado ou da ausência, e notas inativas. |
 | `-format json` | Achados e estatísticas legíveis por máquina. |
+| `-version` | Mostra a versão e sai. |
 
 ## O que ele não acusa, e por quê
 
@@ -154,3 +160,17 @@ Ou instalando o binário:
 - As palavras de passado e de negação valem para a linha inteira: uma linha que nega uma coisa e
   cita outra, viva, deixa a segunda sem checagem.
 - Nomes de função, portas, variáveis de ambiente e comandos citados na doc ainda não são checados.
+
+## Desenvolvimento
+
+```sh
+go test -race ./...
+```
+
+O CI roda `gofmt`, `go vet` e os testes em todo push na `main` e em todo pull request, e depois
+roda o docdrift sobre os próprios markdowns do repositório, uma vez a partir do código e outra pela
+action. Uma tag `v*` gera os binários do release com o GoReleaser.
+
+## Licença
+
+[MIT](LICENSE). Feito por João Vitor Bomfim de Souza ([@jvS0uzx](https://github.com/jvS0uzx)).
