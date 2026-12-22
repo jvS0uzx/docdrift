@@ -11,6 +11,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
@@ -22,7 +25,13 @@ jobs:
         run: test -z "$(gofmt -l .)"
 
       - run: go vet ./...
-      - run: go test -race ./...
+      - run: go test -race -coverprofile=coverage.txt ./...
+
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        with:
+          files: coverage.txt
+          disable_search: true
+          use_oidc: ${{ !github.event.pull_request.head.repo.fork }}
 
       - name: docdrift checks its own docs
         run: go run ./cmd/docdrift -github .
