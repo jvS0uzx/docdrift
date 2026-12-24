@@ -5,6 +5,7 @@
 # docdrift
 
 [![CI](https://github.com/jvS0uzx/docdrift/actions/workflows/ci.yml/badge.svg)](https://github.com/jvS0uzx/docdrift/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/jvS0uzx/docdrift/branch/main/graph/badge.svg)](https://codecov.io/gh/jvS0uzx/docdrift)
 [![Release](https://img.shields.io/github/v/release/jvS0uzx/docdrift)](https://github.com/jvS0uzx/docdrift/releases)
 ![Go 1.22+](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
